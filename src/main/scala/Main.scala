@@ -1,31 +1,17 @@
 import interpreter.Interpreter
 
+import java.io.File
+
 object Main {
   def main(args: Array[String]): Unit = {
-    if (args.length < 2) {
-      System.err.println("Uso: sbt \"run <base_de_conocimientos.pl> <consultas.txt>\"")
-      System.exit(1)
-    }
-
-    val archivoConocimiento = args(0)
-    val archivoConsultas = args(1)
-
-    // Verificar que el archivo de conocimiento existe y termina en .pl
-    if (!archivoConocimiento.endsWith(".pl")) {
-      System.err.println("Error: El archivo de conocimiento debe terminar en .pl")
-      System.exit(1)
-    }
-
-    val archivo = new java.io.File(archivoConocimiento)
-    if (!archivo.exists()) {
-      System.err.println(s"Error: No se encontró el archivo $archivoConocimiento")
-      System.exit(1)
-    }
-
-    val archivoEntrada = new java.io.File(archivoConsultas)
-    if (!archivoEntrada.exists()) {
-      System.err.println(s"Error: No se encontró el archivo $archivoConsultas")
-      System.exit(1)
+    val (archivo, archivoEntrada) = (for {
+      paths <- parseArgs(args)
+      files <- pathToFiles(paths._1, paths._2)
+    } yield files) match {
+      case Right(files) => files
+      case Left(error) =>
+        System.err.println(error)
+        sys.exit(1)
     }
 
     // Cargar el archivo de conocimiento
@@ -59,5 +45,21 @@ object Main {
         result <- interpreter.evalQuery(query) 
       yield result
     ).fold(_.toString, _.toString)
+  }
+
+  def parseArgs(args: Array[String]): Either[String, (String, String)] = {
+    args match {
+      case Array(conocimiento, consultas) if conocimiento.endsWith(".pl") => Right((conocimiento, consultas))
+      case Array(conocimiento, consultas) => Left("Error: El archivo de conocimiento debe terminar en .pl")
+      case _ => Left("Uso: sbt \"run <base_de_conocimientos.pl> <consultas.txt>\"")
+    }
+  }
+
+  def pathToFiles(conocimiento: String, consultas: String): Either[String, (File, File)] = {
+    (new File(conocimiento), new File(consultas)) match {
+      case (conocimiento, consultas) if conocimiento.exists() && consultas.exists() => Right((conocimiento, consultas))
+      case (conocimiento, _) if !conocimiento.exists() => Left(s"Error: No se encontró el archivo $conocimiento")
+      case (_, consultas) if !consultas.exists() => Left(s"Error: No se encontró el archivo $consultas")
+    }
   }
 }
