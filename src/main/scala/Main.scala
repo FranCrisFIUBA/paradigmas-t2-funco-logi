@@ -4,48 +4,36 @@ import java.io.File
 
 object Main {
   def main(args: Array[String]): Unit = {
-    val (archivo, archivoEntrada) = (for {
-      paths <- parseArgs(args)
-      files <- pathToFiles(paths._1, paths._2)
-    } yield files) match {
-      case Right(files) => files
-      case Left(error) =>
-        System.err.println(error)
-        sys.exit(1)
-    }
+    val (archivo, archivoEntrada) =
+      parseArgs(args).flatMap { paths =>
+        pathToFiles(paths._1, paths._2)
+      } match {
+        case Right(files) => files
+        case Left(error) =>
+          System.err.println(error)
+          sys.exit(1)
+      }
 
-    // Cargar el archivo de conocimiento
     val conocimiento = scala.io.Source.fromFile(archivo).getLines().toList
 
-    // Para no repetir el procesado del conocimiento, se guarda en el interptreter
-    // la información necesaria para evaluar las consultas.
     (
-      for
-        tokens <- tokenizer.tokenizeProlog(conocimiento)
-        clauses <- parser.parseProlog(tokens)
-        interpreter <- Interpreter.create(clauses)
-      yield interpreter
-    ) match {
+      tokenizer.tokenizeProlog(conocimiento)
+        .flatMap(parser.parseProlog)
+        .flatMap(Interpreter.create)
+      ) match {
       case Left(error) => println(error.toString)
       case Right(interpreter) =>
-        // Procesar las consultas línea por línea: una respuesta por cada consulta
         scala.io.Source.fromFile(archivoEntrada).getLines().foreach { consulta =>
           println(procesarConsulta(consulta.trim, interpreter))
         }
     }
   }
 
-  def procesarConsulta(consulta: String, interpreter: Interpreter): String = {
-    // Esta función debe implementar la lógica del TP.
-    // Debe devolver "false", "true" o "true [(X=valor;...),...]" según el enunciado.
-    (
-      for 
-        tokens <- tokenizer.tokenizeQuery(consulta) 
-        query  <- parser.parseQuery(tokens) 
-        result <- interpreter.evalQuery(query) 
-      yield result
-    ).fold(_.toString, _.toString)
-  }
+  def procesarConsulta(consulta: String, interpreter: Interpreter): String =
+    tokenizer.tokenizeQuery(consulta)
+      .flatMap(parser.parseQuery)
+      .flatMap(interpreter.evalQuery)
+      .fold(_.toString, _.toString)
 
   def parseArgs(args: Array[String]): Either[String, (String, String)] = {
     args match {
