@@ -16,12 +16,14 @@ final case class InterpreterResult private (result: Boolean, solutions: List[Lis
    * + `true`
    * + `true [(X=a;Y=b),(X=c;Y=d)]`
    */
-  override def toString: String =
-    if (!result) "false"
-    else if (solutions.forall(_.isEmpty)) "true"
-    else solutions
-      .map(_.map { case (name, value) => s"$name=${InterpreterResult.show(value)}" }.mkString("(", ";", ")"))
-      .mkString("true [", ",", "]")
+  override def toString: String = (result, solutions) match {
+    case (false, _) => "false"
+    case (true, s) if s.forall(_.isEmpty) => "true"
+    case (true, s) => 
+      s
+        .map(_.map { case (name, value) => s"$name=${InterpreterResult.show(value)}" }.mkString("(", ";", ")"))
+        .mkString("true [", ",", "]")
+  }
 }
 
 object InterpreterResult {
