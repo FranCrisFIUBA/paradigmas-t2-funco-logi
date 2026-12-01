@@ -90,7 +90,6 @@ object Interpreter {
       case Some(error) => Left(error)
       case None => Right(Interpreter(
         clauses
-          // groupBy ordena los elementos de las listas por orden de aparición
           .groupBy(_.name)
       ))
     }
