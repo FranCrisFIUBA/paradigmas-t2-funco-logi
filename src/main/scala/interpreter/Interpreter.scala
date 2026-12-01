@@ -86,13 +86,11 @@ final case class Interpreter private (
 
 object Interpreter {
   def create(clauses: List[Clause]): Either[InterpreterError, Interpreter] =
-    clauses.iterator.flatMap(validateClause).nextOption() match {
-      case Some(error) => Left(error)
-      case None => Right(Interpreter(
-        clauses
-          .groupBy(_.name)
-      ))
-    }
+    clauses
+      .foldLeft(Option.empty[InterpreterError]) { (error, clause) =>
+        error.orElse(validateClause(clause))
+      }
+      .toLeft(Interpreter(clauses.groupBy(_.name)))
 
   /**
    * Estado de una rama de la búsqueda.
@@ -195,8 +193,9 @@ object Interpreter {
     clause.name match {
       case name if Builtins.isBuiltin(name) => Some(InterpreterError.ReservedName(name))
       case _ =>
-        validateValues(clause.params)
-          .orElse(clause.terms.iterator.flatMap(t => validateTerm(t.term)).nextOption())
+        clause.terms.foldLeft(validateValues(clause.params)) { (error, t) =>
+          error.orElse(validateTerm(t.term))
+        }
     }
 
   private def validateTerm(term: Assign | Call | Var | Bool): Option[InterpreterError] = term match {
@@ -235,7 +234,9 @@ object Interpreter {
   }
 
   private def validateValues(values: List[Value]): Option[InterpreterError] =
-    values.iterator.flatMap(validateValue).nextOption()
+    values.foldLeft(Option.empty[InterpreterError]) { (error, value) =>
+      error.orElse(validateValue(value))
+    }
 
   /** Recolecta los nombres de todas las variables presentes en una lista de valores (incluyendo términos compuestos). */
   private def collectVars(values: List[Value]): List[String] = {
